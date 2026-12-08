@@ -1,0 +1,41 @@
+name: Build Lumen para Windows
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  test:
+    name: Pruebas (Linux)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Permiso de ejecución para gradlew
+        run: chmod +x gradlew
+      - name: Pruebas del cerebro, sensores, persistencia y red
+        run: ./gradlew selfTest --stacktrace
+      - name: Prueba de ventana real (escritorio virtual)
+        continue-on-error: true
+        run: |
+          sudo apt-get update && sudo apt-get install -y xvfb
+          xvfb-run -a -s "-screen 0 1280x800x24" ./gradlew guiTest --stacktrace
+
+  windows:
+    name: Instalador (Windows)
+    needs: test
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Compilar
+        run: ./gradlew installDist --stacktrace
+      - name: Versión portátil (carpeta con Lumen.exe, no necesita instalar Java)
+        shell: pwsh
+        run: |
+          $jar = (Get-ChildItem build/install/Lumen/lib -Filter "Lumen*.jar" | Select-Object -First 1).Name
