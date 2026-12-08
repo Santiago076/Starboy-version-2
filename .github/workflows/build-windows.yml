@@ -39,3 +39,26 @@ jobs:
         shell: pwsh
         run: |
           $jar = (Get-ChildItem build/install/Lumen/lib -Filter "Lumen*.jar" | Select-Object -First 1).Name
+          Write-Host "Jar principal: $jar"
+          jpackage --type app-image --name Lumen --input build/install/Lumen/lib `
+            --main-jar $jar --main-class app.lumen.MainKt `
+            --icon packaging/lumen.ico --dest dist `
+            --java-options "-Xmx256m" --java-options "-Dfile.encoding=UTF-8"
+          Compress-Archive -Path dist/Lumen -DestinationPath dist/Lumen-Windows-portable.zip
+      - name: Instalador .msi (WiX viene preinstalado en el runner)
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $jar = (Get-ChildItem build/install/Lumen/lib -Filter "Lumen*.jar" | Select-Object -First 1).Name
+          jpackage --type msi --name Lumen --app-version 1.0.0 --input build/install/Lumen/lib `
+            --main-jar $jar --main-class app.lumen.MainKt `
+            --icon packaging/lumen.ico --dest dist `
+            --win-menu --win-shortcut --win-per-user-install --win-dir-chooser `
+            --java-options "-Xmx256m" --java-options "-Dfile.encoding=UTF-8"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Lumen-Windows
+          path: |
+            dist/*.msi
+            dist/*.zip
+          if-no-files-found: error
